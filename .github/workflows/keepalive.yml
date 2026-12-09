@@ -1,0 +1,27 @@
+name: Keep scheduled workflows enabled
+
+# GitHub disables scheduled workflows in a repository with no activity for 60 days.
+# Re-enabling every workflow through the API twice a month resets that timer, so the
+# scheduled jobs here keep running without needing a commit.
+on:
+  schedule:
+    - cron: '0 12 1,15 * *' # 1st and 15th of each month
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    name: Re-enable workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enable every workflow in this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows" --jq '.workflows[].id'); do
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/enable"
+            echo "Enabled workflow $id"
+          done
